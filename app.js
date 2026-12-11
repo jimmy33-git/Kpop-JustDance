@@ -114,7 +114,8 @@ if (typeof document !== 'undefined') {
     wakeLock: null, pendingAutoplay: false
   };
 
-  var BROKERS = ['wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+  var BROKERS = ['wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+  var MQTT_CDNS = ['https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js', 'https://unpkg.com/mqtt@5/dist/mqtt.min.js'];
   var CMD_WHITELIST = ['play', 'playpause', 'rate', 'mirror', 'loop', 'countdown', 'seek', 'next', 'lobby', 'loadCustom', 'mode', 'syncRequest'];
 
   function toast(msg) {
@@ -580,13 +581,17 @@ if (typeof document !== 'undefined') {
   function connectMqtt() {
     if (S.mqttConnecting) return Promise.resolve(false);
     S.mqttConnecting = true;
-    var load = window.mqtt ? Promise.resolve() : loadScript('https://unpkg.com/mqtt@5/dist/mqtt.min.js');
+    var load = window.mqtt ? Promise.resolve() : MQTT_CDNS.reduce(function (p, url) {
+      return p.catch(function () { return loadScript(url); });
+    }, Promise.reject(new Error('start')));
     return load.then(function () {
       return new Promise(function (resolve) {
         disconnectMqtt();
         S.mqttConnecting = true;
         S.currentBrokerIdx = S.mqttBrokerIdx % BROKERS.length;
         var broker = BROKERS[S.currentBrokerIdx];
+        if (S.role === 'tv') $('tv-status').textContent = '正在連接配對中繼（' + (S.currentBrokerIdx + 1) + '/' + BROKERS.length + '）…';
+        if (S.role === 'remote') $('remote-status').textContent = '連接中…正在連接中繼（' + (S.currentBrokerIdx + 1) + '/' + BROKERS.length + '）';
         var client = window.mqtt.connect(broker, {
           connectTimeout: 4000, reconnectPeriod: 0, clean: true,
           clientId: 'kj-' + S.role + '-' + Math.random().toString(16).slice(2, 10)
