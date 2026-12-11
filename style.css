@@ -1,0 +1,224 @@
+:root {
+  --bg: #0b0614;
+  --panel: #1a0f2e;
+  --panel2: #241540;
+  --text: #f5f0ff;
+  --muted: #b9a8d9;
+  --pink: #ff2ea6;
+  --cyan: #00e5ff;
+  --purple: #8b3dff;
+  --ok: #2ee6a8;
+  --radius: 18px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: radial-gradient(1200px 600px at 20% -10%, #2a1450 0%, var(--bg) 55%) fixed, var(--bg);
+  color: var(--text);
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  min-height: 100vh;
+  padding: 0 16px 40px;
+}
+.hidden { display: none !important; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 4px solid var(--cyan); outline-offset: 2px; }
+
+/* OLED 降亮度覆蓋層（獨立元素，不與鏡像 transform 疊 filter） */
+#dim-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+  pointer-events: none; z-index: 60;
+}
+
+#topbar {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+  justify-content: space-between; padding: 16px 4px;
+  position: sticky; top: 0; z-index: 40;
+  background: linear-gradient(180deg, rgba(11,6,20,0.95), rgba(11,6,20,0.75));
+  backdrop-filter: blur(6px);
+}
+.logo { font-size: clamp(26px, 4vw, 40px); font-weight: 900; letter-spacing: 1px; }
+.logo span {
+  background: linear-gradient(90deg, var(--pink), var(--purple), var(--cyan));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.mode-switch { display: flex; gap: 8px; }
+.mode-btn {
+  min-height: 56px; padding: 10px 22px; border-radius: 999px;
+  border: 2px solid var(--purple); background: var(--panel); color: var(--text);
+  font-size: 19px; font-weight: 700;
+}
+.mode-btn.active { background: linear-gradient(90deg, var(--pink), var(--purple)); border-color: transparent; }
+.top-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.btn {
+  min-height: 56px; padding: 10px 20px; border-radius: 14px;
+  border: 2px solid var(--purple); background: var(--panel2); color: var(--text);
+  font-weight: 700; font-size: 17px; text-decoration: none;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+.btn.primary { background: linear-gradient(90deg, var(--pink), var(--purple)); border-color: transparent; }
+.btn.ghost { background: transparent; border-color: #4a3673; color: var(--muted); }
+.btn.big { min-height: 60px; font-size: 18px; }
+.btn.huge { min-height: 76px; font-size: 24px; padding: 14px 36px; }
+.btn.challenge {
+  width: 100%; min-height: 72px; font-size: 26px; margin: 12px 0;
+  background: linear-gradient(90deg, #ff8a00, var(--pink)); border: none;
+  animation: pulse 1s infinite alternate;
+}
+@keyframes pulse { from { transform: scale(1); } to { transform: scale(1.02); } }
+
+.paste-box {
+  background: var(--panel); border: 1px solid #35205e; border-radius: var(--radius);
+  padding: 16px; margin: 8px 0 16px;
+}
+.paste-box label { font-size: 19px; font-weight: 700; display: block; margin-bottom: 10px; }
+.paste-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.paste-row input {
+  flex: 1 1 220px; min-height: 56px; border-radius: 12px; padding: 10px 14px;
+  border: 2px solid #4a3673; background: #120826; color: var(--text); font-size: 17px;
+}
+.pair-row input { text-transform: uppercase; letter-spacing: 2px; }
+
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 14px; }
+.filter-btn {
+  min-height: 56px; padding: 8px 22px; border-radius: 999px; font-size: 18px; font-weight: 700;
+  border: 2px solid #4a3673; background: var(--panel); color: var(--muted);
+}
+.filter-btn.active { background: var(--cyan); color: #06121a; border-color: transparent; }
+
+.song-grid {
+  display: grid; gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+.song-card {
+  background: var(--panel); border: 2px solid #35205e; border-radius: var(--radius);
+  overflow: hidden; text-align: left; padding: 0; color: var(--text); position: relative;
+}
+.song-card:focus-visible, .song-card.tv-focus { outline: 5px solid var(--cyan); outline-offset: 2px; }
+.song-card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; background: #000; }
+.song-card .card-body { padding: 12px 14px 14px; }
+.song-card .title { font-size: 22px; font-weight: 900; line-height: 1.25; }
+.song-card .artist { color: var(--muted); font-size: 16px; margin-top: 2px; }
+.song-card .meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+.chip {
+  font-size: 14px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+  background: #2c1a52; color: var(--muted);
+}
+.chip.new { background: var(--pink); color: #fff; }
+.chip.custom { background: var(--cyan); color: #06121a; }
+.chip.learned { background: var(--ok); color: #06231a; }
+.fav-btn {
+  position: absolute; top: 10px; right: 10px; width: 56px; height: 56px; border-radius: 50%;
+  border: none; background: rgba(11,6,20,0.75); font-size: 26px; z-index: 2;
+}
+.del-btn {
+  position: absolute; top: 10px; left: 10px; min-height: 44px; padding: 6px 12px;
+  border-radius: 999px; border: none; background: rgba(180,20,60,0.85); color: #fff; font-weight: 700;
+}
+.empty { color: var(--muted); font-size: 18px; padding: 20px 4px; }
+.stats-box {
+  display: flex; gap: 24px; flex-wrap: wrap; margin-top: 20px;
+  background: var(--panel); border: 1px solid #35205e; border-radius: var(--radius);
+  padding: 14px 18px; font-size: 17px; color: var(--muted);
+}
+.stats-box strong { color: var(--text); }
+
+/* 電視配對 */
+.tv-panel { text-align: center; padding: 40px 16px; }
+.tv-panel h1 { font-size: clamp(30px, 5vw, 48px); margin: 0 0 16px; }
+.tv-panel p { font-size: 20px; color: var(--muted); }
+#qr-canvas { background: #fff; border-radius: 16px; padding: 12px; max-width: 80vw; height: auto; }
+.pair-code { font-size: clamp(36px, 6vw, 56px); font-weight: 900; letter-spacing: 6px; color: var(--cyan); margin: 16px 0 4px; }
+.pair-url { font-size: 16px; word-break: break-all; }
+.status-line { font-size: 18px; color: var(--ok); }
+
+/* 播放器 */
+#video-stage {
+  position: relative; background: #000; border-radius: var(--radius); overflow: hidden;
+  max-width: 1100px; margin: 8px auto;
+}
+#video-mirror-wrap { width: 100%; }
+#video-mirror-wrap.mirrored { transform: scaleX(-1); }
+#yt-player, #yt-player iframe { width: 100%; aspect-ratio: 16/9; display: block; border: 0; }
+#video-stage.vertical { max-width: 480px; }
+#video-stage.vertical #yt-player, #video-stage.vertical #yt-player iframe { aspect-ratio: 9/16; max-height: 72vh; }
+.tap-zone { position: absolute; top: 0; left: 0; width: 30%; height: 100%; z-index: 3; }
+.tap-zone.right { left: auto; right: 0; }
+#countdown {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: clamp(90px, 22vw, 220px); font-weight: 900; color: #fff; z-index: 5;
+  text-shadow: 0 0 40px var(--pink), 0 4px 0 rgba(0,0,0,0.6); background: rgba(0,0,0,0.35);
+  pointer-events: none;
+}
+#now-info {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 4;
+  display: flex; gap: 14px; flex-wrap: wrap; align-items: baseline;
+  padding: 10px 16px; background: linear-gradient(0deg, rgba(0,0,0,0.75), transparent);
+  font-size: 18px;
+}
+#now-title { font-size: 24px; font-weight: 900; }
+#now-meta, #loop-count { color: var(--cyan); font-weight: 700; }
+#player-error {
+  position: absolute; inset: 0; z-index: 6; background: rgba(10,4,24,0.92);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 18px; padding: 20px; text-align: center;
+}
+#player-error p { font-size: 22px; max-width: 560px; }
+.error-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+#controls { max-width: 1100px; margin: 14px auto 0; transition: opacity 0.3s; }
+#controls.controls-hidden { opacity: 0; pointer-events: none; }
+.main-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.ctl {
+  min-height: 72px; border-radius: 16px; border: 2px solid var(--purple);
+  background: var(--panel2); color: var(--text); font-size: 20px; font-weight: 800; padding: 10px;
+}
+.ctl.primary { background: linear-gradient(90deg, var(--pink), var(--purple)); border-color: transparent; font-size: 24px; }
+.ctl.off { opacity: 0.55; }
+.sub-controls { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.sub-controls .btn { flex: 1 1 150px; }
+#more-panel {
+  margin-top: 12px; background: var(--panel); border: 1px solid #35205e;
+  border-radius: var(--radius); padding: 14px;
+}
+.more-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; font-size: 17px; }
+.more-row .btn { min-height: 52px; }
+.status-btn.active { background: var(--ok); color: #06231a; border-color: transparent; }
+.hint { color: var(--muted); font-size: 15px; }
+
+/* 遙控 */
+.remote-head { text-align: center; padding: 10px 0 16px; }
+.remote-head h1 { margin: 6px 0; font-size: 30px; }
+.remote-now { font-size: 20px; font-weight: 700; }
+.remote-list-title { font-size: 22px; margin: 18px 0 10px; }
+#view-remote .song-grid { margin-bottom: 16px; }
+
+/* Modal / Toast */
+.modal {
+  position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,0.7);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.modal-card {
+  background: var(--panel); border: 2px solid var(--purple); border-radius: var(--radius);
+  max-width: 640px; width: 100%; max-height: 86vh; overflow: auto; padding: 22px;
+  font-size: 17px; line-height: 1.6;
+}
+.modal-card h2 { margin-top: 0; }
+.modal-card h3 { color: var(--cyan); margin-bottom: 6px; }
+#toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 90;
+  background: #241540; color: var(--text); border: 2px solid var(--cyan);
+  border-radius: 14px; padding: 14px 22px; font-size: 18px; font-weight: 700;
+  max-width: 92vw; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+}
+
+@media (max-width: 560px) {
+  body { padding: 0 10px 32px; }
+  .main-controls { grid-template-columns: repeat(2, 1fr); }
+  .ctl.primary { grid-column: span 2; }
+  .song-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn.challenge { animation: none; }
+}
