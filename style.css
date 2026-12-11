@@ -147,6 +147,10 @@ button { cursor: pointer; }
 #yt-player, #yt-player iframe { width: 100%; aspect-ratio: 16/9; display: block; border: 0; }
 #video-stage.vertical { max-width: 480px; }
 #video-stage.vertical #yt-player, #video-stage.vertical #yt-player iframe { aspect-ratio: 9/16; max-height: 72vh; }
+#view-player:fullscreen { background: #000; overflow-y: auto; padding: 6px; }
+#view-player:fullscreen #video-stage { max-width: 100%; margin: 0 auto; }
+#view-player:fullscreen #video-stage.vertical { max-width: min(480px, 56vh); }
+#view-player:fullscreen #video-stage.vertical #yt-player, #view-player:fullscreen #video-stage.vertical #yt-player iframe { max-height: calc(100vh - 150px); }
 .tap-zone { position: absolute; top: 0; left: 0; width: 30%; height: 100%; z-index: 3; }
 .tap-zone.right { left: auto; right: 0; }
 #countdown {

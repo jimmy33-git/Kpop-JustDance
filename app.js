@@ -333,6 +333,9 @@ if (typeof document !== 'undefined') {
     $('ctl-challenge').classList.add('hidden');
     $('video-stage').classList.toggle('vertical', song.aspect === 'vertical');
     showView('player');
+    if (autoplay && S.role === 'solo' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.innerWidth < 900) {
+      enterFullscreen();
+    }
     try {
       if (!history.state || history.state.view !== 'player') history.pushState({ view: 'player' }, '');
     } catch (e) { /* 忽略 */ }
@@ -463,6 +466,27 @@ if (typeof document !== 'undefined') {
     if (!S.player || !S.current) return;
     ensureAudio();
     if (S.playing) S.player.pauseVideo(); else S.player.playVideo();
+  }
+
+  function enterFullscreen() {
+    var el = $('view-player');
+    if (!el || document.fullscreenElement) return;
+    try {
+      var p = el.requestFullscreen && el.requestFullscreen();
+      if (p && p.then) {
+        p.then(function () {
+          try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {}); } catch (e) { /* 忽略 */ }
+        }).catch(function () {});
+      }
+    } catch (e) { /* 忽略 */ }
+  }
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) {
+      try { document.exitFullscreen(); } catch (e) { /* 忽略 */ }
+    } else {
+      enterFullscreen();
+    }
   }
 
   function updatePlayButton() {
@@ -840,6 +864,7 @@ if (typeof document !== 'undefined') {
     });
     $('ctl-back').addEventListener('click', backToLobby);
     $('ctl-next').addEventListener('click', nextSong);
+    $('ctl-fs').addEventListener('click', toggleFullscreen);
     $('ctl-more').addEventListener('click', function () { $('more-panel').classList.toggle('hidden'); });
     $('ctl-fav').addEventListener('click', function () {
       if (!S.current) return;

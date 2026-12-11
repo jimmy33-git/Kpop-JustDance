@@ -35,7 +35,7 @@
     <div class="paste-row">
       <button id="btn-paste-play" class="btn primary big" type="button">載入練習</button>
       <button id="btn-paste-add" class="btn big" type="button">加入我的歌單</button>
-      <button id="btn-cast-help" class="btn ghost big" type="button">投放說明</button>
+      <button id="btn-cast-help" class="btn ghost big" type="button">📺 投射到電視</button>
     </div>
     <div class="paste-row pair-row">
       <input id="pair-input" type="text" placeholder="輸入電視配對碼（8 碼）" autocomplete="off" maxlength="9">
@@ -109,6 +109,7 @@
       <button id="ctl-rate" class="ctl" type="button">🐢 速度：0.75</button>
       <button id="ctl-loop" class="ctl" type="button">🔁 副歌循環：開</button>
       <button id="ctl-countdown" class="ctl" type="button">⏱ 倒數重播</button>
+      <button id="ctl-fs" class="ctl" type="button">⛶ 全螢幕</button>
     </div>
     <button id="ctl-challenge" class="btn challenge hidden" type="button">🔥 挑戰原速！</button>
     <div class="sub-controls">
@@ -176,24 +177,26 @@
 <!-- 投放說明 -->
 <div id="cast-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cast-title">
   <div class="modal-card">
-    <h2 id="cast-title">把畫面送上電視的備援方法</h2>
-    <h3>方法一：電視配對（推薦，功能最完整）</h3>
+    <h2 id="cast-title">用手機投射到電視</h2>
+    <h3>方法一：手機投射（推薦，不用碰電視瀏覽器）</h3>
     <ol>
-      <li>電視瀏覽器打開這個網站，點「電視模式」</li>
-      <li>用電視遙控器按「確認啟動」</li>
-      <li>手機掃電視上的 QR Code，手機就變遙控器</li>
+      <li>確認電視開著、手機和電視連同一個 Wi-Fi</li>
+      <li>手機 Chrome 打開這個網站，點右上角 ⋮ 選單</li>
+      <li>點「投放」，選你的 LG 電視，手機畫面就上電視了</li>
+      <li>選歌後把手機橫放，畫面會自動全螢幕填滿電視</li>
+      <li>選單裡沒有「投放」時：手機從螢幕上方往下滑，點「螢幕投射」選電視（電視先按遙控器 Home 鍵，打開 Screen Share）</li>
     </ol>
-    <h3>方法二：YouTube 投放（只有原速播放）</h3>
+    <h3>方法二：電視配對（畫質最穩，手機當遙控器）</h3>
+    <ol>
+      <li>電視遙控器按 Home 鍵（房子圖示），打開「網際網路」App</li>
+      <li>在電視瀏覽器輸入這個網站網址，點「電視模式」</li>
+      <li>用遙控器按「確認啟動」，手機掃電視上的 QR Code</li>
+    </ol>
+    <h3>方法三：YouTube 投放（只有原速播放）</h3>
     <ol>
       <li>手機 YouTube App 打開想跳的影片</li>
       <li>點投放圖示，選你的 LG C3 電視</li>
       <li>注意：投放後不能用鏡像、慢速和副歌循環</li>
-    </ol>
-    <h3>方法三：手機螢幕鏡像</h3>
-    <ol>
-      <li>電視切到 Screen Share（螢幕分享）</li>
-      <li>手機下拉控制中心，點「螢幕投射」選電視</li>
-      <li>在手機上操作網站，畫面會同步到電視</li>
     </ol>
     <button id="btn-cast-close" class="btn primary big" type="button">知道了</button>
   </div>
