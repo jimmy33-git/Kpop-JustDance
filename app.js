@@ -214,7 +214,7 @@ if (typeof document !== 'undefined') {
       }
     }
     function open() {
-      if (isRemote) sendCmd({ type: 'play', songId: song.id });
+      if (isRemote) sendCmd({ type: 'play', songId: song.id, youtubeId: song.youtubeId, title: song.title, artist: song.artist, aspect: song.aspect, chorusStart: song.chorusStart, chorusEnd: song.chorusEnd, difficulty: song.difficulty });
       else openSong(song, true);
     }
     card.addEventListener('click', open);
@@ -255,6 +255,12 @@ if (typeof document !== 'undefined') {
 
   function ensurePlayer() {
     if (S.player) return Promise.resolve();
+    setTimeout(function () {
+      if (!S.playerReady && S.current) {
+        $('player-error-text').textContent = '播放器載入逾時，請在電視重新整理頁面再試一次。';
+        $('player-error').classList.remove('hidden');
+      }
+    }, 12000);
     return loadYouTubeApi().then(function () {
       return new Promise(function (resolve) {
         S.player = new YT.Player('yt-player', {
@@ -285,6 +291,11 @@ if (typeof document !== 'undefined') {
     S.playing = st === YT.PlayerState.PLAYING;
     updatePlayButton();
     if (S.playing) {
+      hideTapPlay();
+      if (S.wantUnmute) {
+        S.wantUnmute = false;
+        setTimeout(function () { try { S.player.unMute(); } catch (e) { /* 忽略 */ } }, 400);
+      }
       S.duration = S.player.getDuration() || S.duration;
       applyRate(true);
       requestWakeLock();
@@ -331,6 +342,7 @@ if (typeof document !== 'undefined') {
     S.mirror = saved.mirror != null ? saved.mirror : S.mode === 'practice';
     S.loopOn = saved.loop != null ? saved.loop : true;
     $('player-error').classList.add('hidden');
+    hideTapPlay();
     $('ctl-challenge').classList.add('hidden');
     $('video-stage').classList.toggle('vertical', song.aspect === 'vertical');
     showView('player');
@@ -346,6 +358,7 @@ if (typeof document !== 'undefined') {
       var range = loopRange(song, S.ab, 0);
       if (autoplay && (S.unlocked || S.role !== 'tv')) {
         S.player.loadVideoById({ videoId: song.youtubeId, startSeconds: range[0] });
+        forcePlay();
       } else {
         S.player.cueVideoById({ videoId: song.youtubeId, startSeconds: range[0] });
       }
@@ -439,7 +452,7 @@ if (typeof document !== 'undefined') {
       cd.classList.add('hidden');
       S.countdownBusy = false;
       S.cdTimers = [];
-      if (S.player && S.current) S.player.playVideo();
+      if (S.player && S.current) forcePlay();
       publishState();
     }, labels.length * beatMs + 60));
   }
@@ -466,7 +479,36 @@ if (typeof document !== 'undefined') {
   function togglePlay() {
     if (!S.player || !S.current) return;
     ensureAudio();
-    if (S.playing) S.player.pauseVideo(); else S.player.playVideo();
+    if (S.playing) S.player.pauseVideo(); else forcePlay();
+  }
+
+  function forcePlay() {
+    if (!S.player || !S.playerReady) return;
+    hideTapPlay();
+    try { S.player.playVideo(); } catch (e) { /* 忽略 */ }
+    clearTimeout(S.forceTimer);
+    S.forceTimer = setTimeout(function () {
+      if (!S.player) return;
+      var st = S.player.getPlayerState();
+      if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) return;
+      S.wantUnmute = true;
+      try { S.player.mute(); S.player.playVideo(); } catch (e) { /* 忽略 */ }
+      S.forceTimer = setTimeout(function () {
+        if (!S.player) return;
+        var st2 = S.player.getPlayerState();
+        if (st2 !== YT.PlayerState.PLAYING && st2 !== YT.PlayerState.BUFFERING) showTapPlay();
+      }, 1600);
+    }, 1400);
+  }
+
+  function showTapPlay() {
+    var o = $('tap-play');
+    o.classList.remove('hidden');
+    setTimeout(function () { $('btn-tap-play').focus(); }, 50);
+  }
+
+  function hideTapPlay() {
+    $('tap-play').classList.add('hidden');
   }
 
   function enterFullscreen() {
@@ -711,6 +753,14 @@ if (typeof document !== 'undefined') {
     if (CMD_WHITELIST.indexOf(cmd.type) < 0) return;
     if (cmd.type === 'play') {
       var song = findSong(cmd.songId);
+      if (!song && cmd.youtubeId) {
+        song = makeTempSong(cmd.youtubeId, cmd.title);
+        song.artist = cmd.artist || song.artist;
+        song.aspect = cmd.aspect || 'landscape';
+        song.chorusStart = Number(cmd.chorusStart) || 0;
+        song.chorusEnd = Number(cmd.chorusEnd) || 0;
+        song.difficulty = Number(cmd.difficulty) || 2;
+      }
       if (song) openSong(song, true);
     } else if (cmd.type === 'playpause') togglePlay();
     else if (cmd.type === 'rate') { S.rate = nextRate(S.rate); applyRate(true); updateControlLabels(); saveSettings(); }
@@ -771,7 +821,15 @@ if (typeof document !== 'undefined') {
       if (first) {
         S.player.mute();
         S.player.loadVideoById({ videoId: first.youtubeId, startSeconds: first.chorusStart || 0 });
-        setTimeout(function () { S.player.pauseVideo(); S.player.unMute(); }, 900);
+        var warmTries = 0;
+        var warmPoll = setInterval(function () {
+          warmTries++;
+          var st = S.player ? S.player.getPlayerState() : -1;
+          if (st === YT.PlayerState.PLAYING || warmTries > 10) {
+            clearInterval(warmPoll);
+            try { S.player.pauseVideo(); S.player.unMute(); } catch (e) { /* 忽略 */ }
+          }
+        }, 300);
       }
     });
     $('tv-unlock').classList.add('hidden');
@@ -893,6 +951,12 @@ if (typeof document !== 'undefined') {
     $('ctl-back').addEventListener('click', backToLobby);
     $('ctl-next').addEventListener('click', nextSong);
     $('ctl-fs').addEventListener('click', toggleFullscreen);
+    $('btn-tap-play').addEventListener('click', function () {
+      ensureAudio();
+      S.wantUnmute = false;
+      try { S.player.unMute(); S.player.playVideo(); } catch (e) { /* 忽略 */ }
+      hideTapPlay();
+    });
     $('ctl-more').addEventListener('click', function () { $('more-panel').classList.toggle('hidden'); });
     $('ctl-fav').addEventListener('click', function () {
       if (!S.current) return;
@@ -985,6 +1049,8 @@ if (typeof document !== 'undefined') {
         else if (ev.key === 'ArrowUp') { ev.preventDefault(); S.rate = nextRate(S.rate); applyRate(true); updateControlLabels(); }
         else if (ev.key === 'ArrowDown') { ev.preventDefault(); S.rate = RATES[(RATES.indexOf(S.rate) + RATES.length - 1) % RATES.length]; applyRate(true); updateControlLabels(); }
         else if (ev.key === ' ' && document.activeElement === document.body) { ev.preventDefault(); togglePlay(); }
+        else if (ev.key === 'Enter' && !$('tap-play').classList.contains('hidden')) { ev.preventDefault(); $('btn-tap-play').click(); }
+        else if (ev.key === 'Enter' && document.activeElement === document.body) { ev.preventDefault(); togglePlay(); }
       } else if (!$('view-lobby').classList.contains('hidden')) {
         moveCardFocus(ev);
       }
