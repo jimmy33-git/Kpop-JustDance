@@ -35,7 +35,7 @@
     <div class="paste-row">
       <button id="btn-paste-play" class="btn primary big" type="button">載入練習</button>
       <button id="btn-paste-add" class="btn big" type="button">加入我的歌單</button>
-      <button id="btn-cast-help" class="btn ghost big" type="button">📺 投射到電視</button>
+      <button id="btn-cast-help" class="btn ghost big" type="button">📺 電視播放說明</button>
     </div>
     <div class="paste-row pair-row">
       <input id="pair-input" type="text" placeholder="輸入電視配對碼（8 碼）" autocomplete="off" maxlength="9">
@@ -74,6 +74,7 @@
     <p class="pair-code" id="pair-code">----</p>
     <p class="pair-url" id="pair-url"></p>
     <p id="tv-status" class="status-line">等待手機連接…（也可以直接用電視遙控器選歌）</p>
+    <p class="hint">下次更快：用遙控器把這一頁加入瀏覽器書籤，之後一鍵開啟</p>
     <button id="btn-tv-lobby" class="btn primary huge" type="button">開始選歌</button>
   </div>
 </main>
@@ -177,29 +178,23 @@
 <!-- 投放說明 -->
 <div id="cast-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cast-title">
   <div class="modal-card">
-    <h2 id="cast-title">用手機投射到電視</h2>
-    <h3>方法一：Google Home 投放螢幕（推薦，有 Chromecast 就用這個）</h3>
+    <h2 id="cast-title">手機當遙控器，電視直接播放</h2>
+    <h3>方法一：電視配對（推薦，不卡頓）</h3>
+    <ol>
+      <li>電視遙控器按 Home 鍵（房子圖示），打開「網際網路」App</li>
+      <li>點上方網址列，輸入 jimmy33-git.github.io，按確認</li>
+      <li>畫面出現 QR Code，用手機掃它，手機就變遙控器</li>
+      <li>在手機上選歌，電視直接播放；之後都在手機上操作</li>
+      <li>第一次成功後，把這頁加入電視瀏覽器書籤，下次一鍵開啟</li>
+    </ol>
+    <h3>方法二：Google Home 投放螢幕（會卡頓，只當備援）</h3>
     <ol>
       <li>電視切到 Chromecast 的畫面，手機和 Chromecast 連同一個 Wi-Fi</li>
       <li>手機打開「Google Home」App，點你的 Chromecast 裝置</li>
-      <li>點「投放我的螢幕」，手機畫面就出現在電視上了</li>
-      <li>回到 Chrome 打開這個網站，選歌後把手機橫放，就是滿版畫面</li>
-      <li>不用輸入任何連結碼，SmartTube 的 12 碼跟這個網站無關，不用管它</li>
+      <li>點「投放我的螢幕」，再回到 Chrome 打開這個網站選歌</li>
+      <li>不用輸入任何連結碼，SmartTube 的 12 碼跟這個網站無關</li>
     </ol>
-    <h3>方法二：Chrome 直接投放</h3>
-    <ol>
-      <li>手機 Chrome 打開這個網站，點右上角 ⋮ 選單</li>
-      <li>點「投放」，選你的 Chromecast 或 LG 電視</li>
-      <li>選歌後把手機橫放，畫面會自動全螢幕填滿電視</li>
-      <li>選單裡沒有「投放」時，改用方法一</li>
-    </ol>
-    <h3>方法三：電視配對（畫質最穩，手機當遙控器）</h3>
-    <ol>
-      <li>電視遙控器按 Home 鍵（房子圖示），打開「網際網路」App</li>
-      <li>在電視瀏覽器輸入這個網站網址，點「電視模式」</li>
-      <li>用遙控器按「確認啟動」，手機掃電視上的 QR Code</li>
-    </ol>
-    <h3>方法四：YouTube 投放（只有原速播放）</h3>
+    <h3>方法三：YouTube 投放（只有原速播放）</h3>
     <ol>
       <li>手機 YouTube App 打開想跳的影片</li>
       <li>點投放圖示，選你的 LG C3 電視</li>
