@@ -128,7 +128,11 @@ button { cursor: pointer; }
 .tv-panel { text-align: center; padding: 40px 16px; }
 .tv-panel h1 { font-size: clamp(30px, 5vw, 48px); margin: 0 0 16px; }
 .tv-panel p { font-size: 20px; color: var(--muted); }
-#qr-canvas { background: #fff; border-radius: 16px; padding: 12px; max-width: 80vw; height: auto; }
+#qr-box {
+  background: #fff; border-radius: 16px; padding: 14px; width: 348px; max-width: 84vw;
+  margin: 0 auto; display: flex; align-items: center; justify-content: center;
+}
+#qr-box img, #qr-box canvas { max-width: 100%; height: auto; }
 .pair-code { font-size: clamp(36px, 6vw, 56px); font-weight: 900; letter-spacing: 6px; color: var(--cyan); margin: 16px 0 4px; }
 .pair-url { font-size: 16px; word-break: break-all; }
 .status-line { font-size: 18px; color: var(--ok); }

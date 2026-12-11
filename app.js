@@ -728,11 +728,28 @@ if (typeof document !== 'undefined') {
     $('pair-code').textContent = code.slice(0, 4) + '-' + code.slice(4);
     var url = window.location.origin + window.location.pathname + '?remote=' + code;
     $('pair-url').textContent = url;
-    loadScript('https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js').then(function () {
-      if (window.QRCode) window.QRCode.toCanvas($('qr-canvas'), url, { width: 320, margin: 1 }, function () {});
-    }).catch(function () { /* QR 失敗時顯示網址與配對碼即可 */ });
+    renderQr(url);
     connectMqtt();
     setTimeout(function () { $('btn-tv-lobby').focus(); }, 50);
+  }
+
+  function renderQr(url) {
+    var box = $('qr-box');
+    box.innerHTML = '';
+    loadScript('https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js').then(function () {
+      try {
+        new window.QRCode(box, { text: url, width: 320, height: 320, correctLevel: window.QRCode.CorrectLevel.M });
+      } catch (e) { qrFallback(box, url); }
+    }).catch(function () { qrFallback(box, url); });
+  }
+
+  function qrFallback(box, url) {
+    var img = document.createElement('img');
+    img.alt = '配對 QR Code';
+    img.width = 320; img.height = 320;
+    img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=' + encodeURIComponent(url);
+    box.innerHTML = '';
+    box.appendChild(img);
   }
 
   /* ===== 遙控模式 ===== */
