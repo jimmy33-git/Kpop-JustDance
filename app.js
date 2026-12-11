@@ -566,6 +566,8 @@ if (typeof document !== 'undefined') {
 
   function disconnectMqtt() {
     if (S.mqttReconnectTimer) { clearTimeout(S.mqttReconnectTimer); S.mqttReconnectTimer = null; }
+    if (S.remoteHuntTimer) { clearTimeout(S.remoteHuntTimer); S.remoteHuntTimer = null; }
+    if (S.tvHeartbeat) { clearInterval(S.tvHeartbeat); S.tvHeartbeat = null; }
     if (S.mqtt) {
       var old = S.mqtt;
       S.mqtt = null;
@@ -583,7 +585,8 @@ if (typeof document !== 'undefined') {
       return new Promise(function (resolve) {
         disconnectMqtt();
         S.mqttConnecting = true;
-        var broker = BROKERS[S.mqttBrokerIdx % BROKERS.length];
+        S.currentBrokerIdx = S.mqttBrokerIdx % BROKERS.length;
+        var broker = BROKERS[S.currentBrokerIdx];
         var client = window.mqtt.connect(broker, {
           connectTimeout: 4000, reconnectPeriod: 0, clean: true,
           clientId: 'kj-' + S.role + '-' + Math.random().toString(16).slice(2, 10)
@@ -598,7 +601,6 @@ if (typeof document !== 'undefined') {
           settled = true; clearTimeout(timer);
           S.mqttConnecting = false;
           S.mqttBackoff = 2000;
-          S.mqttBrokerIdx = 0;
           client.subscribe(topic('cmd')); client.subscribe(topic('state')); client.subscribe(topic('hello'));
           onMqttConnected();
           resolve(true);
@@ -635,11 +637,25 @@ if (typeof document !== 'undefined') {
     if (S.mqttBrokerIdx >= BROKERS.length * 2) {
       S.mqttBrokerIdx = 0;
       toast('配對中繼連不上，先用電視遙控器操作');
+      if (S.role === 'tv') $('tv-status').textContent = '中繼連不上（電視網路問題），可先按下方「開始選歌」用電視遙控器操作';
+      if (S.role === 'remote') $('remote-status').textContent = '中繼連不上，請確認手機網路，正在重試…';
       scheduleReconnect();
       if (resolve) resolve(false);
       return;
     }
     connectMqtt().then(resolve);
+  }
+
+  function huntTvBroker() {
+    if (S.remoteHuntTimer) clearTimeout(S.remoteHuntTimer);
+    S.remoteHuntTimer = setTimeout(function () {
+      S.remoteHuntTimer = null;
+      if (S.role !== 'remote' || S.remoteGotState || !S.pairCode) return;
+      $('remote-status').textContent = '連接中…正在找電視（換一個中繼試試）';
+      S.mqttBrokerIdx = ((S.currentBrokerIdx || 0) + 1) % BROKERS.length;
+      disconnectMqtt();
+      connectMqtt();
+    }, 6000);
   }
 
   function scheduleReconnect() {
@@ -654,12 +670,16 @@ if (typeof document !== 'undefined') {
 
   function onMqttConnected() {
     if (S.role === 'tv') {
-      $('tv-status').textContent = '等待手機連接…（也可以直接用電視遙控器選歌）';
+      $('tv-status').textContent = '中繼已連上，等待手機掃碼連接…（也可以直接用電視遙控器選歌）';
       publishState();
+      if (S.tvHeartbeat) clearInterval(S.tvHeartbeat);
+      S.tvHeartbeat = setInterval(publishState, 4000);
     } else if (S.role === 'remote') {
-      $('remote-status').textContent = '已連接電視，可以選歌了';
+      S.remoteGotState = false;
+      $('remote-status').textContent = '連接中…正在找電視';
       S.mqtt.publish(topic('hello'), JSON.stringify({ type: 'hello' }));
       sendCmd({ type: 'syncRequest' });
+      huntTvBroker();
     }
   }
 
@@ -673,11 +693,12 @@ if (typeof document !== 'undefined') {
       loops: S.loops, mode: S.mode,
       time: S.player && S.playerReady ? Math.round(S.player.getCurrentTime()) : 0
     };
-    S.mqtt.publish(topic('state'), JSON.stringify(st));
+    S.mqtt.publish(topic('state'), JSON.stringify(st), { retain: true });
   }
 
   function sendCmd(cmd) {
     if (!S.mqtt || !S.mqtt.connected) { toast('還沒連上電視，請稍等'); return; }
+    if (S.role === 'remote' && !S.remoteGotState && cmd.type !== 'syncRequest') toast('還在找電視，連上後就能控制了');
     S.mqtt.publish(topic('cmd'), JSON.stringify(cmd));
   }
 
@@ -707,7 +728,9 @@ if (typeof document !== 'undefined') {
 
   function onRemoteState(st) {
     S.remoteState = st;
-    $('remote-status').textContent = '已連接電視';
+    S.remoteGotState = true;
+    if (S.remoteHuntTimer) { clearTimeout(S.remoteHuntTimer); S.remoteHuntTimer = null; }
+    $('remote-status').textContent = '已連接電視，可以選歌了';
     $('remote-now').textContent = '電視目前：' + (st.title ? st.title + (st.playing ? '（播放中）' : '（暫停）') + '・第 ' + (st.loops || 0) + ' 圈' : '還沒選歌');
     $('r-play').textContent = st.playing ? '⏸ 暫停' : '▶ 播放';
     $('r-rate').textContent = '🐢 速度：' + st.rate;

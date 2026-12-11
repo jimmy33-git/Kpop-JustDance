@@ -1,5 +1,5 @@
 /* Kpop JustDance service worker: HTML network-first, shell cache-first, songs network-first */
-const CACHE = 'kj-v5';
+const CACHE = 'kj-v6';
 const SHELL = ['./', './index.html', './style.css', './app.js', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (e) => {
