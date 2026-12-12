@@ -266,12 +266,13 @@ if (typeof document !== 'undefined') {
         S.player = new YT.Player('yt-player', {
           width: '100%', height: '100%',
           playerVars: {
-            playsinline: 1, rel: 0, modestbranding: 1, controls: 0,
+            playsinline: 1, rel: 0, modestbranding: 1, controls: S.role === 'tv' ? 1 : 0,
             origin: window.location.origin, enablejsapi: 1
           },
           events: {
             onReady: function () {
               S.playerReady = true;
+              S.playerWithControls = S.role === 'tv';
               try {
                 var iframe = S.player.getIframe();
                 if (iframe) iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
@@ -286,10 +287,24 @@ if (typeof document !== 'undefined') {
     });
   }
 
+  function stateName(st) {
+    var map = { '-1': '未開始', '0': '已結束', '1': '播放中', '2': '暫停', '3': '緩衝中', '5': '已載入' };
+    return map[String(st)] || ('狀態' + st);
+  }
+
+  function updateDebug() {
+    if (!S.player || !S.playerReady) { $('player-debug').textContent = '播放器：載入中'; return; }
+    var st = S.player.getPlayerState();
+    var muted = false, vol = 0;
+    try { muted = S.player.isMuted(); vol = S.player.getVolume(); } catch (e) { /* 忽略 */ }
+    $('player-debug').textContent = '播放器：' + stateName(st) + '・' + (muted ? '靜音' : '有聲') + '・音量 ' + vol;
+  }
+
   function onPlayerState(ev) {
     var st = ev.data;
     S.playing = st === YT.PlayerState.PLAYING;
     updatePlayButton();
+    updateDebug();
     if (S.playing) {
       hideTapPlay();
       S.wantUnmute = false;
@@ -346,6 +361,7 @@ if (typeof document !== 'undefined') {
     hideTapPlay();
     $('ctl-challenge').classList.add('hidden');
     $('video-stage').classList.toggle('vertical', song.aspect === 'vertical');
+    $('video-stage').classList.toggle('tv-mode', S.role === 'tv');
     showView('player');
     if (autoplay && S.role === 'solo' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.innerWidth < 900) {
       enterFullscreen();
@@ -381,6 +397,7 @@ if (typeof document !== 'undefined') {
       var range = loopRange(S.current, S.ab, S.duration);
       if (S.loopOn && t >= range[1] - 0.05) restartLoop();
       $('now-meta').textContent = fmtTime(t) + ' / ' + fmtTime(S.duration) + '・' + S.rate + 'x';
+      updateDebug();
     }, 200);
   }
 
@@ -496,7 +513,6 @@ if (typeof document !== 'undefined') {
     try {
       S.player.unMute();
       S.player.setVolume(100);
-      S.player.seekTo(S.player.getCurrentTime(), true);
     } catch (e) { /* 忽略 */ }
     forcePlay();
   }
@@ -510,7 +526,6 @@ if (typeof document !== 'undefined') {
       if (!S.player) return;
       var st = S.player.getPlayerState();
       if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) return;
-      try { S.player.seekTo(S.player.getCurrentTime(), true); S.player.playVideo(); } catch (e) { /* 忽略 */ }
       S.wantUnmute = true;
       try { S.player.mute(); S.player.playVideo(); } catch (e) { /* 忽略 */ }
       S.forceTimer = setTimeout(function () {
@@ -758,6 +773,8 @@ if (typeof document !== 'undefined') {
       title: S.current ? S.current.title : null,
       playing: S.playing, rate: S.rate, mirror: S.mirror, loop: S.loopOn,
       muted: S.player && S.playerReady ? !!S.player.isMuted() : false,
+      pstate: S.player && S.playerReady ? S.player.getPlayerState() : -1,
+      volume: S.player && S.playerReady ? S.player.getVolume() : 0,
       loops: S.loops, mode: S.mode,
       time: S.player && S.playerReady ? Math.round(S.player.getCurrentTime()) : 0
     };
@@ -811,7 +828,7 @@ if (typeof document !== 'undefined') {
     S.remoteGotState = true;
     if (S.remoteHuntTimer) { clearTimeout(S.remoteHuntTimer); S.remoteHuntTimer = null; }
     $('remote-status').textContent = '已連接電視，可以選歌了';
-    $('remote-now').textContent = '電視目前：' + (st.title ? st.title + (st.playing ? '（播放中）' : '（暫停）') + (st.muted ? '（靜音，點「開聲音」）' : '') + '・第 ' + (st.loops || 0) + ' 圈' : '還沒選歌');
+    $('remote-now').textContent = '電視目前：' + (st.title ? st.title + '（' + stateName(st.pstate) + '）' + (st.muted ? '（靜音，點「開聲音」）' : '') + '・第 ' + (st.loops || 0) + ' 圈' : '還沒選歌');
     $('r-play').textContent = st.playing ? '⏸ 暫停' : '▶ 播放';
     $('r-rate').textContent = '🐢 速度：' + st.rate;
     $('r-mirror').textContent = '🪞 鏡像：' + (st.mirror ? '開' : '關');
@@ -830,6 +847,10 @@ if (typeof document !== 'undefined') {
   /* ===== 電視模式 ===== */
   function enterTvMode() {
     S.role = 'tv';
+    if (S.player && !S.playerWithControls) {
+      try { S.player.destroy(); } catch (e) { /* 忽略 */ }
+      S.player = null; S.playerReady = false;
+    }
     showView('tv');
     $('tv-unlock').classList.remove('hidden');
     $('tv-pair').classList.add('hidden');

@@ -151,6 +151,7 @@ button { cursor: pointer; }
 #view-player:fullscreen #video-stage { max-width: 100%; margin: 0 auto; }
 #view-player:fullscreen #video-stage.vertical { max-width: min(480px, 56vh); }
 #view-player:fullscreen #video-stage.vertical #yt-player, #view-player:fullscreen #video-stage.vertical #yt-player iframe { max-height: calc(100vh - 150px); }
+#video-stage.tv-mode .tap-zone { display: none; }
 .tap-zone { position: absolute; top: 0; left: 0; width: 30%; height: 100%; z-index: 3; }
 .tap-zone.right { left: auto; right: 0; }
 #countdown {
