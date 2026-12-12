@@ -1,5 +1,5 @@
 /* Kpop JustDance service worker: HTML network-first, shell cache-first, songs network-first */
-const CACHE = 'kj-v12';
+const CACHE = 'kj-v13';
 const SHELL = ['./', './index.html', './style.css', './app.js', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (e) => {
@@ -18,7 +18,8 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
   const isHtml = e.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/');
   const isSongs = url.pathname.endsWith('songs.json');
-  if (isHtml || isSongs) {
+  const isCode = url.pathname.endsWith('.js') || url.pathname.endsWith('.css');
+  if (isHtml || isSongs || isCode) {
     e.respondWith(
       fetch(e.request).then((res) => {
         const copy = res.clone();

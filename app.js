@@ -293,11 +293,15 @@ if (typeof document !== 'undefined') {
   }
 
   function updateDebug() {
-    if (!S.player || !S.playerReady) { $('player-debug').textContent = '播放器：載入中'; return; }
-    var st = S.player.getPlayerState();
-    var muted = false, vol = 0;
-    try { muted = S.player.isMuted(); vol = S.player.getVolume(); } catch (e) { /* 忽略 */ }
-    $('player-debug').textContent = '播放器：' + stateName(st) + '・' + (muted ? '靜音' : '有聲') + '・音量 ' + vol;
+    var el = $('player-debug');
+    if (!el) return;
+    try {
+      if (!S.player || !S.playerReady) { el.textContent = '播放器：載入中'; return; }
+      var st = S.player.getPlayerState();
+      var muted = false, vol = 0;
+      try { muted = S.player.isMuted(); vol = S.player.getVolume(); } catch (e) { /* 忽略 */ }
+      el.textContent = '播放器：' + stateName(st) + '・' + (muted ? '靜音' : '有聲') + '・音量 ' + vol;
+    } catch (e) { /* 忽略 */ }
   }
 
   function onPlayerState(ev) {
@@ -767,16 +771,20 @@ if (typeof document !== 'undefined') {
 
   function publishState() {
     if (S.role !== 'tv' || !S.mqtt || !S.mqtt.connected) return;
+    var muted = false, pstate = -1, volume = 0, time = 0;
+    if (S.player && S.playerReady) {
+      try { muted = !!S.player.isMuted(); } catch (e) { /* 忽略 */ }
+      try { pstate = S.player.getPlayerState(); } catch (e) { /* 忽略 */ }
+      try { volume = S.player.getVolume(); } catch (e) { /* 忽略 */ }
+      try { time = Math.round(S.player.getCurrentTime()); } catch (e) { /* 忽略 */ }
+    }
     var st = {
       type: 'state',
       songId: S.current ? S.current.id : null,
       title: S.current ? S.current.title : null,
       playing: S.playing, rate: S.rate, mirror: S.mirror, loop: S.loopOn,
-      muted: S.player && S.playerReady ? !!S.player.isMuted() : false,
-      pstate: S.player && S.playerReady ? S.player.getPlayerState() : -1,
-      volume: S.player && S.playerReady ? S.player.getVolume() : 0,
-      loops: S.loops, mode: S.mode,
-      time: S.player && S.playerReady ? Math.round(S.player.getCurrentTime()) : 0
+      muted: muted, pstate: pstate, volume: volume,
+      loops: S.loops, mode: S.mode, time: time
     };
     S.mqtt.publish(topic('state'), JSON.stringify(st), { retain: true });
   }
