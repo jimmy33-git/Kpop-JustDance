@@ -1,6 +1,6 @@
 /* Kpop JustDance service worker: HTML network-first, shell cache-first, songs network-first */
-const CACHE = 'kj-v15';
-const SHELL = ['./', './index.html', './style.css', './app.js', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'kj-v16';
+const SHELL = ['./', './index.html', './style.css?v=16', './app.js?v=16', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -21,7 +21,7 @@ self.addEventListener('fetch', (e) => {
   const isCode = url.pathname.endsWith('.js') || url.pathname.endsWith('.css');
   if (isHtml || isSongs || isCode) {
     e.respondWith(
-      fetch(e.request).then((res) => {
+      fetch(e.request, { cache: 'no-cache' }).then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy));
         return res;
