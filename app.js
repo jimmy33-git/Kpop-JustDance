@@ -311,11 +311,15 @@ if (typeof document !== 'undefined') {
     updateDebug();
     if (S.playing) {
       hideTapPlay();
-      S.wantUnmute = false;
-      setTimeout(function () {
-        try { S.player.unMute(); S.player.setVolume(100); } catch (e) { /* 忽略 */ }
-        publishState();
-      }, 400);
+      if (!S.startedMuted) {
+        setTimeout(function () {
+          try { S.player.unMute(); S.player.setVolume(100); } catch (e) { /* 忽略 */ }
+          publishState();
+        }, 400);
+      } else if (!S.mutedHintShown) {
+        S.mutedHintShown = true;
+        toast('已靜音播放：點影片左下角喇叭圖示開聲音（只需一次）');
+      }
       S.duration = S.player.getDuration() || S.duration;
       applyRate(true);
       requestWakeLock();
@@ -323,7 +327,7 @@ if (typeof document !== 'undefined') {
     }
     if (st === YT.PlayerState.ENDED) {
       if (S.mode === 'enjoy') nextSong();
-      else if (S.loopOn) restartLoop();
+      else if (S.loopOn) restartLoop(true);
     }
     publishState();
   }
@@ -374,13 +378,16 @@ if (typeof document !== 'undefined') {
       if (!history.state || history.state.view !== 'player') history.pushState({ view: 'player' }, '');
     } catch (e) { /* 忽略 */ }
     updateControlLabels();
+    startLoopTimer();
     $('now-title').textContent = song.title + ' — ' + (song.artist || '');
     ensurePlayer().then(function () {
       var range = loopRange(song, S.ab, 0);
       if (autoplay && (S.unlocked || S.role !== 'tv')) {
+        S.wantPlaying = true;
         S.player.loadVideoById({ videoId: song.youtubeId, startSeconds: range[0] });
         forcePlay();
       } else {
+        S.wantPlaying = false;
         S.player.cueVideoById({ videoId: song.youtubeId, startSeconds: range[0] });
       }
       applyMirror();
@@ -392,7 +399,22 @@ if (typeof document !== 'undefined') {
     if (S.loopTimer) return;
     S.loopTimer = setInterval(function () {
       if (!S.player || !S.current || S.countdownBusy) return;
-      if (!S.playing) return;
+      if (!S.playing) {
+        /* 看門狗：應該播放卻被暫停超過 2.5 秒就自動恢復（使用者自己按的暫停不算） */
+        if (S.wantPlaying && S.playerReady && $('tap-play').classList.contains('hidden')) {
+          var pst = S.player.getPlayerState();
+          if (pst === YT.PlayerState.PAUSED || pst === YT.PlayerState.ENDED) {
+            if (!S.pausedSince) S.pausedSince = Date.now();
+            else if (Date.now() - S.pausedSince > 2500) {
+              S.pausedSince = null;
+              if (pst === YT.PlayerState.ENDED && S.loopOn && S.mode !== 'enjoy') restartLoop(true);
+              else forcePlay();
+            }
+          } else S.pausedSince = null;
+        }
+        return;
+      }
+      S.pausedSince = null;
       S.stats.seconds = (S.stats.seconds || 0) + 0.2;
       var st = S.settings[S.current.id] || {};
       st.seconds = (st.seconds || 0) + 0.2;
@@ -405,9 +427,17 @@ if (typeof document !== 'undefined') {
     }, 200);
   }
 
-  function restartLoop() {
+  function restartLoop(force) {
     var now = Date.now();
-    if (S.lastLoopAt && now - S.lastLoopAt < 2000) return;
+    S.wantPlaying = true;
+    if (S.lastLoopAt && now - S.lastLoopAt < 2000) {
+      if (force && S.current) {
+        var r0 = loopRange(S.current, S.ab, S.duration);
+        try { S.player.seekTo(r0[0], true); } catch (e) { /* 忽略 */ }
+        forcePlay();
+      }
+      return;
+    }
     S.lastLoopAt = now;
     S.loops++;
     S.stats.loops = (S.stats.loops || 0) + 1;
@@ -508,6 +538,7 @@ if (typeof document !== 'undefined') {
     var st = S.playerReady ? S.player.getPlayerState() : -1;
     if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) {
       clearCountdown();
+      S.wantPlaying = false;
       S.player.pauseVideo();
     } else {
       resumePlay();
@@ -517,6 +548,7 @@ if (typeof document !== 'undefined') {
 
   function resumePlay() {
     if (!S.player || !S.playerReady || !S.current) return;
+    S.wantPlaying = true;
     clearCountdown();
     try {
       S.player.unMute();
@@ -528,13 +560,20 @@ if (typeof document !== 'undefined') {
   function forcePlay() {
     if (!S.player || !S.playerReady) return;
     hideTapPlay();
-    try { S.player.playVideo(); } catch (e) { /* 忽略 */ }
+    if (S.role === 'tv' && !S.soundUnlocked) {
+      /* 電視先靜音播起來，不自動開聲音（自動開聲音會被電視瀏覽器暫停） */
+      S.startedMuted = true;
+      try { S.player.mute(); S.player.playVideo(); } catch (e) { /* 忽略 */ }
+    } else {
+      S.startedMuted = false;
+      try { S.player.playVideo(); } catch (e) { /* 忽略 */ }
+    }
     clearTimeout(S.forceTimer);
     S.forceTimer = setTimeout(function () {
       if (!S.player) return;
       var st = S.player.getPlayerState();
       if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) return;
-      S.wantUnmute = true;
+      S.startedMuted = true;
       try { S.player.mute(); S.player.playVideo(); } catch (e) { /* 忽略 */ }
       S.forceTimer = setTimeout(function () {
         if (!S.player) return;
@@ -828,6 +867,8 @@ if (typeof document !== 'undefined') {
       var id = parseYouTubeId(cmd.youtubeId || '');
       if (id) openSong(makeTempSong(id, cmd.title), true);
     } else if (cmd.type === 'unmute') {
+      S.soundUnlocked = true;
+      S.startedMuted = false;
       try { S.player.unMute(); S.player.setVolume(100); } catch (e) { /* 忽略 */ }
       var ust = S.playerReady ? S.player.getPlayerState() : -1;
       if (ust !== YT.PlayerState.PLAYING && ust !== YT.PlayerState.BUFFERING) resumePlay();
@@ -885,7 +926,7 @@ if (typeof document !== 'undefined') {
           var st = S.player ? S.player.getPlayerState() : -1;
           if (st === YT.PlayerState.PLAYING || warmTries > 10) {
             clearInterval(warmPoll);
-            try { S.player.pauseVideo(); S.player.unMute(); } catch (e) { /* 忽略 */ }
+            try { S.player.pauseVideo(); } catch (e) { /* 忽略 */ }
           }
         }, 300);
       }
@@ -898,7 +939,6 @@ if (typeof document !== 'undefined') {
     $('pair-url').textContent = url;
     renderQr(url);
     connectMqtt();
-    setTimeout(function () { $('btn-tv-lobby').focus(); }, 50);
   }
 
   function renderQr(url) {
@@ -1170,7 +1210,7 @@ if (typeof document !== 'undefined') {
       S.songs = Array.isArray(data) ? data : [];
       renderLobby();
       if (params.get('remote')) enterRemoteMode(params.get('remote'));
-      else if (params.get('tv') === '1') enterTvMode();
+      else if (params.get('tv') === '1') { enterTvMode(); unlockTv(); }
     }).catch(function () {
       toast('歌單載入失敗，請重新整理');
       renderLobby();
