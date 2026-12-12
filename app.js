@@ -497,8 +497,8 @@ if (typeof document !== 'undefined') {
         if (!S.player) return;
         var st2 = S.player.getPlayerState();
         if (st2 !== YT.PlayerState.PLAYING && st2 !== YT.PlayerState.BUFFERING) showTapPlay();
-      }, 1600);
-    }, 1400);
+      }, 3000);
+    }, 2500);
   }
 
   function showTapPlay() {
