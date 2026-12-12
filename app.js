@@ -399,13 +399,16 @@ if (typeof document !== 'undefined') {
       S.settings[S.current.id] = st;
       var t = S.player.getCurrentTime();
       var range = loopRange(S.current, S.ab, S.duration);
-      if (S.loopOn && t >= range[1] - 0.05) restartLoop();
+      if (S.loopOn && t >= range[1] - 0.2) restartLoop();
       $('now-meta').textContent = fmtTime(t) + ' / ' + fmtTime(S.duration) + '・' + S.rate + 'x';
       updateDebug();
     }, 200);
   }
 
   function restartLoop() {
+    var now = Date.now();
+    if (S.lastLoopAt && now - S.lastLoopAt < 2000) return;
+    S.lastLoopAt = now;
     S.loops++;
     S.stats.loops = (S.stats.loops || 0) + 1;
     store.set('stats', S.stats);
@@ -417,8 +420,9 @@ if (typeof document !== 'undefined') {
     if (S.mode === 'enjoy') { nextSong(); return; }
     if (S.loops >= 3 && S.rate < 1.0) $('ctl-challenge').classList.remove('hidden');
     var range = loopRange(S.current, S.ab, S.duration);
-    if (S.beatsOn) countdownThenPlay(range[0], 450);
-    else { S.player.seekTo(range[0], true); S.player.playVideo(); }
+    /* 無縫循環：不暫停、不倒數，直接跳回副歌開頭繼續播，避免電視擋下恢復播放 */
+    try { S.player.seekTo(range[0], true); } catch (e) { /* 忽略 */ }
+    forcePlay();
     publishState();
   }
 
