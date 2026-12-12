@@ -116,7 +116,7 @@ if (typeof document !== 'undefined') {
 
   var BROKERS = ['wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
   var MQTT_CDNS = ['https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js', 'https://unpkg.com/mqtt@5/dist/mqtt.min.js'];
-  var CMD_WHITELIST = ['play', 'playpause', 'rate', 'mirror', 'loop', 'countdown', 'seek', 'next', 'lobby', 'loadCustom', 'mode', 'syncRequest'];
+  var CMD_WHITELIST = ['play', 'playpause', 'rate', 'mirror', 'loop', 'countdown', 'seek', 'next', 'lobby', 'loadCustom', 'mode', 'syncRequest', 'unmute'];
 
   function toast(msg) {
     var t = $('toast');
@@ -292,10 +292,11 @@ if (typeof document !== 'undefined') {
     updatePlayButton();
     if (S.playing) {
       hideTapPlay();
-      if (S.wantUnmute) {
-        S.wantUnmute = false;
-        setTimeout(function () { try { S.player.unMute(); } catch (e) { /* 忽略 */ } }, 400);
-      }
+      S.wantUnmute = false;
+      setTimeout(function () {
+        try { S.player.unMute(); S.player.setVolume(100); } catch (e) { /* 忽略 */ }
+        publishState();
+      }, 400);
       S.duration = S.player.getDuration() || S.duration;
       applyRate(true);
       requestWakeLock();
@@ -479,7 +480,25 @@ if (typeof document !== 'undefined') {
   function togglePlay() {
     if (!S.player || !S.current) return;
     ensureAudio();
-    if (S.playing) S.player.pauseVideo(); else forcePlay();
+    var st = S.playerReady ? S.player.getPlayerState() : -1;
+    if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) {
+      clearCountdown();
+      S.player.pauseVideo();
+    } else {
+      resumePlay();
+    }
+    setTimeout(publishState, 300);
+  }
+
+  function resumePlay() {
+    if (!S.player || !S.playerReady || !S.current) return;
+    clearCountdown();
+    try {
+      S.player.unMute();
+      S.player.setVolume(100);
+      S.player.seekTo(S.player.getCurrentTime(), true);
+    } catch (e) { /* 忽略 */ }
+    forcePlay();
   }
 
   function forcePlay() {
@@ -491,6 +510,7 @@ if (typeof document !== 'undefined') {
       if (!S.player) return;
       var st = S.player.getPlayerState();
       if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) return;
+      try { S.player.seekTo(S.player.getCurrentTime(), true); S.player.playVideo(); } catch (e) { /* 忽略 */ }
       S.wantUnmute = true;
       try { S.player.mute(); S.player.playVideo(); } catch (e) { /* 忽略 */ }
       S.forceTimer = setTimeout(function () {
@@ -737,6 +757,7 @@ if (typeof document !== 'undefined') {
       songId: S.current ? S.current.id : null,
       title: S.current ? S.current.title : null,
       playing: S.playing, rate: S.rate, mirror: S.mirror, loop: S.loopOn,
+      muted: S.player && S.playerReady ? !!S.player.isMuted() : false,
       loops: S.loops, mode: S.mode,
       time: S.player && S.playerReady ? Math.round(S.player.getCurrentTime()) : 0
     };
@@ -777,6 +798,10 @@ if (typeof document !== 'undefined') {
     else if (cmd.type === 'loadCustom') {
       var id = parseYouTubeId(cmd.youtubeId || '');
       if (id) openSong(makeTempSong(id, cmd.title), true);
+    } else if (cmd.type === 'unmute') {
+      try { S.player.unMute(); S.player.setVolume(100); } catch (e) { /* 忽略 */ }
+      var ust = S.playerReady ? S.player.getPlayerState() : -1;
+      if (ust !== YT.PlayerState.PLAYING && ust !== YT.PlayerState.BUFFERING) resumePlay();
     } else if (cmd.type === 'syncRequest') { publishState(); return; }
     publishState();
   }
@@ -786,7 +811,7 @@ if (typeof document !== 'undefined') {
     S.remoteGotState = true;
     if (S.remoteHuntTimer) { clearTimeout(S.remoteHuntTimer); S.remoteHuntTimer = null; }
     $('remote-status').textContent = '已連接電視，可以選歌了';
-    $('remote-now').textContent = '電視目前：' + (st.title ? st.title + (st.playing ? '（播放中）' : '（暫停）') + '・第 ' + (st.loops || 0) + ' 圈' : '還沒選歌');
+    $('remote-now').textContent = '電視目前：' + (st.title ? st.title + (st.playing ? '（播放中）' : '（暫停）') + (st.muted ? '（靜音，點「開聲音」）' : '') + '・第 ' + (st.loops || 0) + ' 圈' : '還沒選歌');
     $('r-play').textContent = st.playing ? '⏸ 暫停' : '▶ 播放';
     $('r-rate').textContent = '🐢 速度：' + st.rate;
     $('r-mirror').textContent = '🪞 鏡像：' + (st.mirror ? '開' : '關');
@@ -954,7 +979,7 @@ if (typeof document !== 'undefined') {
     $('btn-tap-play').addEventListener('click', function () {
       ensureAudio();
       S.wantUnmute = false;
-      try { S.player.unMute(); S.player.playVideo(); } catch (e) { /* 忽略 */ }
+      try { S.player.unMute(); S.player.setVolume(100); S.player.playVideo(); } catch (e) { /* 忽略 */ }
       hideTapPlay();
     });
     $('ctl-more').addEventListener('click', function () { $('more-panel').classList.toggle('hidden'); });
@@ -1021,6 +1046,7 @@ if (typeof document !== 'undefined') {
     $('r-rate').addEventListener('click', function () { sendCmd({ type: 'rate' }); });
     $('r-loop').addEventListener('click', function () { sendCmd({ type: 'loop' }); });
     $('r-countdown').addEventListener('click', function () { sendCmd({ type: 'countdown' }); });
+    $('r-unmute').addEventListener('click', function () { sendCmd({ type: 'unmute' }); toast('已送出開聲音指令'); });
     $('r-seek-back').addEventListener('click', function () { sendCmd({ type: 'seek', delta: -3 }); });
     $('r-seek-fwd').addEventListener('click', function () { sendCmd({ type: 'seek', delta: 3 }); });
     $('r-next').addEventListener('click', function () { sendCmd({ type: 'next' }); });
